@@ -386,16 +386,18 @@ export const user_login = async (req, res) => {
         message: "Your email is not verified please verify it first.",
       });
     }
-    await pool.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [
-      user.id,
-    ]);
-    const user_role = await pool.query(
-      "SELECT role_id FROM user_roles WHERE user_id = $1",
-      [user.id],
+    const role = await pool.query(
+      `SELECT r.name FROM user_roles ur
+       JOIN roles r ON r.id = ur.role_id AND r.organization_id = $2
+       WHERE ur.user_id = $1
+       ORDER BY (r.name = 'admin') DESC, r.name
+       LIMIT 1`,
+      [user.id, user.organization_id],
     );
-    const role = await pool.query(`SELECT name FROM roles WHERE id = $1`, [
-      user_role.rows[0].role_id,
-    ]);
+    if (!role.rowCount) {
+      return res.status(403).json({ success: false, message: "Your account has no assigned role. Contact your organization administrator." });
+    }
+    await pool.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]);
     const token = sign_session("user", user);
     res.cookie("token", token, {
       httpOnly: true,

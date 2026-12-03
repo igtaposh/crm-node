@@ -120,7 +120,7 @@ export const getAllBookingServices = async (req, res) => {
   const { supplier_id, service_type, status } = req.query;
   const { organization_id } = req.user;
   try {
-    let query = `SELECT * FROM booking_services WHERE 1=1`;
+    let query = `SELECT * FROM booking_services WHERE NOT is_catalog`;
     const params = [];
 
     params.push(organization_id);

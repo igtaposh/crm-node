@@ -4,7 +4,9 @@ import { read_session, session_version } from "../utils/session.js";
 const protect_user = (allow_unverified) => async (req, res, next) => {
   const session = read_session(req, "user");
   if (!session) {
-    return res.status(401).json({ success: false, message: "Unauthorized access." });
+    return res
+      .status(401)
+      .json({ success: false, message: "Unauthorized access." });
   }
 
   const { rows } = await pool.query(
@@ -18,14 +20,30 @@ const protect_user = (allow_unverified) => async (req, res, next) => {
     [session.sub],
   );
   const user = rows[0];
-  if (!user || session.version !== session_version(user.password_hash, user.email)) {
-    return res.status(401).json({ success: false, message: "Unauthorized access." });
+  if (
+    !user ||
+    session.version !== session_version(user.password_hash, user.email)
+  ) {
+    return res
+      .status(401)
+      .json({ success: false, message: "Unauthorized access." });
   }
-  if (user.status !== "active" || user.organization_status !== "active" || (user.branch_id && user.branch_status !== "active")) {
-    return res.status(403).json({ success: false, message: "Account or organization is inactive." });
+  if (
+    user.status !== "active" ||
+    user.organization_status !== "active" ||
+    (user.branch_id && user.branch_status !== "active")
+  ) {
+    return res
+      .status(403)
+      .json({
+        success: false,
+        message: "Account or organization is inactive.",
+      });
   }
   if (!allow_unverified && !user.is_verified) {
-    return res.status(403).json({ success: false, message: "Account not verified." });
+    return res
+      .status(403)
+      .json({ success: false, message: "Account not verified." });
   }
 
   const access = await pool.query(
@@ -39,14 +57,22 @@ const protect_user = (allow_unverified) => async (req, res, next) => {
     [user.id, user.organization_id],
   );
   req.user = {
-    id: user.id, organization_id: user.organization_id, branch_id: user.branch_id,
-    email: user.email, name: user.name, status: user.status,
+    id: user.id,
+    organization_id: user.organization_id,
+    branch_id: user.branch_id,
+    email: user.email,
+    name: user.name,
+    status: user.status,
   };
-  req.role = access.rows.some((row) => row.name === "admin") ? "admin" : access.rows[0]?.name;
+  req.role = access.rows.some((row) => row.name === "admin")
+    ? "admin"
+    : access.rows[0]?.name;
   req.permissions = access.rows;
 
   if (!allow_unverified && !req.role) {
-    return res.status(403).json({ success: false, message: "User has no assigned role." });
+    return res
+      .status(403)
+      .json({ success: false, message: "User has no assigned role." });
   }
   return next();
 };
@@ -54,11 +80,51 @@ const protect_user = (allow_unverified) => async (req, res, next) => {
 export const userRouteProtector = protect_user(false);
 export const emailVerificationProtector = protect_user(true);
 
+export const require_catalog_write = (req, res, next) => {
+  const roles = req.permissions.map((permission) =>
+    permission.name.toLowerCase(),
+  );
+  if (
+    req.role === "admin" ||
+    !roles.includes("sales") ||
+    roles.includes("service") ||
+    roles.includes("operations")
+  )
+    return next();
+  return res
+    .status(403)
+    .json({
+      success: false,
+      message: "Sales has read-only access to service records.",
+    });
+};
+
 export const require_permission = (module, action) => (req, res, next) => {
   if (
     req.role === "admin" ||
-    req.permissions.some((permission) => permission.module === module && permission.action === action)
-  ) return next();
+    req.permissions.some(
+      (permission) =>
+        permission.module === module && permission.action === action,
+    )
+  )
+    return next();
 
-  return res.status(403).json({ success: false, message: "Permission denied." });
+  return res
+    .status(403)
+    .json({ success: false, message: "Permission denied." });
+};
+
+export const require_sales_permission = (action) =>
+  require_permission("crm", action);
+
+export const require_catalog_read = (req, res, next) => {
+  if (
+    req.permissions.some(
+      (permission) =>
+        permission.module === "crm" && permission.action === "read",
+    )
+  ) {
+    return next();
+  }
+  return require_permission("booking", "read")(req, res, next);
 };

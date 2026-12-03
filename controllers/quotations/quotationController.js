@@ -267,6 +267,7 @@ export const updateQuotation = async (req, res) => {
            status = COALESCE($7, status),
            terms = COALESCE($8, terms)
        WHERE id = $9 AND organization_id = $10
+       AND sales_snapshot IS NULL
        RETURNING *`, [
         valid_until ?? null,
         subtotal ?? null,
@@ -309,7 +310,7 @@ export const deleteQuotation = async (req, res) => {
     }
 
     const result = await pool.query(
-      `DELETE FROM qoutations WHERE id = $1 AND organization_id = $2 RETURNING id`,
+      `DELETE FROM qoutations WHERE id = $1 AND organization_id = $2 AND sales_snapshot IS NULL RETURNING id`,
       [id, req.user.organization_id],
     );
 

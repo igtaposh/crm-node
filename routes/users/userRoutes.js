@@ -54,6 +54,7 @@ router.get("/me", userRouteProtector, (req, res) => {
   return res.json({
     user: req.user,
     role: req.role,
+    roles: [...new Set(req.permissions.map(({ name }) => name).filter(Boolean))],
     permissions: req.permissions
       .filter(({ module, action }) => module && action)
       .map(({ module, action }) => ({ module, action })),

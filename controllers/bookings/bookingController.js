@@ -120,6 +120,16 @@ export const createBooking = async (req, res) => {
       });
     }
 
+    if (qoutation_id) {
+      const salesQuote = await pool.query(
+        "SELECT 1 FROM qoutations WHERE id = $1 AND organization_id = $2 AND sales_snapshot IS NOT NULL",
+        [qoutation_id, organization_id],
+      );
+      if (salesQuote.rowCount) {
+        return res.status(409).json({ success: false, message: "Confirm Sales quotations from the query to create the booking." });
+      }
+    }
+
     const existing = await pool.query(
       `SELECT id FROM bookings WHERE organization_id = $1 AND booking_number = $2`,
       [organization_id, booking_number],

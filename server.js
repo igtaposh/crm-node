@@ -48,6 +48,9 @@ import adminRouter from "./routes/superAdmin/adminRoutes.js";
 // Quotation routes
 import quotationRouter from "./routes/quotations/quotationRoutes.js";
 
+import salesWorkflowRouter from "./routes/sales/workflowRoutes.js";
+import itineraryRouter from "./routes/sales/itineraryRoutes.js";
+
 // Supplier routes
 import serviceRouter from "./routes/suppliers/serviceRoutes.js";
 import supplierRouter from "./routes/suppliers/supplierRoutes.js";
@@ -244,6 +247,8 @@ app.use("/api/vendor-bills", vendorBillRouter);
 // ==========================================
 
 app.use("/api/quotations", quotationRouter);
+app.use("/api/sales/itineraries", itineraryRouter);
+app.use("/api/sales", salesWorkflowRouter);
 
 // ==========================================
 // SUPPLIER ROUTES
